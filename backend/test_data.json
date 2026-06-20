@@ -1,0 +1,205 @@
+{
+  "orders": [
+    {
+      "id": "ord-52fc472bf45a",
+      "orderNo": "ORD-20260619-001",
+      "customerName": "星河便利店",
+      "origin": "成都高新区仓",
+      "destination": "天府三街门店",
+      "vehicleType": "van",
+      "distanceKm": 18.4,
+      "weightKg": 320,
+      "urgent": false,
+      "remark": "种子演示数据",
+      "baseFee": 2800,
+      "distanceFee": 7728,
+      "weightFee": 1760,
+      "urgentFee": 0,
+      "totalFee": 12288,
+      "status": "partial_paid",
+      "settlementId": "set-060e77f323f3",
+      "createdAt": "2026-06-20T10:06:09.7738308+08:00",
+      "settledAt": "2026-06-20T13:17:11.6364599+08:00",
+      "paymentMethod": "bank",
+      "settlementRemark": "????",
+      "receivedFee": 8000,
+      "unreceivedFee": 4288,
+      "paymentCount": 1
+    },
+    {
+      "id": "ord-6ab201c1a11b",
+      "orderNo": "ORD-20260619-002",
+      "customerName": "锦城生鲜",
+      "origin": "龙泉分拨中心",
+      "destination": "春熙路前置仓",
+      "vehicleType": "truck",
+      "distanceKm": 31.2,
+      "weightKg": 860,
+      "urgent": true,
+      "remark": "种子演示数据",
+      "baseFee": 4600,
+      "distanceFee": 13104,
+      "weightFee": 6080,
+      "urgentFee": 4281,
+      "totalFee": 28065,
+      "status": "paid",
+      "settlementId": "set-b661bdedb507",
+      "createdAt": "2026-06-20T11:36:09.7738308+08:00",
+      "settledAt": "2026-06-20T13:07:07.912975+08:00",
+      "paidAt": "2026-06-20T13:14:50.9036399+08:00",
+      "paymentMethod": "alipay",
+      "settlementRemark": "前端确认生成结算单",
+      "receivedFee": 28065,
+      "unreceivedFee": 0,
+      "paymentCount": 2
+    }
+  ],
+  "settlements": [
+    {
+      "id": "set-b661bdedb507",
+      "settlementNo": "SET-20260620-130707-5000",
+      "orderId": "ord-6ab201c1a11b",
+      "orderNo": "ORD-20260619-002",
+      "customerName": "锦城生鲜",
+      "receivableFee": 28065,
+      "receivedFee": 28065,
+      "unreceivedFee": 0,
+      "status": "paid",
+      "createdAt": "2026-06-20T13:07:07.912975+08:00",
+      "paidAt": "2026-06-20T13:14:50.9036399+08:00",
+      "remark": "前端确认生成结算单",
+      "payments": [
+        {
+          "id": "pay-47407c731535",
+          "settlementId": "set-b661bdedb507",
+          "orderId": "ord-6ab201c1a11b",
+          "amount": 15000,
+          "paymentMethod": "wechat",
+          "paymentDate": "2026-06-20T00:00:00+08:00",
+          "paymentIndex": 1,
+          "createdAt": "2026-06-20T13:08:45.8091517+08:00"
+        },
+        {
+          "id": "pay-da953e8f5bba",
+          "settlementId": "set-b661bdedb507",
+          "orderId": "ord-6ab201c1a11b",
+          "amount": 13065,
+          "paymentMethod": "alipay",
+          "paymentDate": "2026-06-21T00:00:00+08:00",
+          "paymentIndex": 2,
+          "createdAt": "2026-06-20T13:14:50.9036399+08:00"
+        }
+      ],
+      "paymentCount": 2
+    },
+    {
+      "id": "set-060e77f323f3",
+      "settlementNo": "SET-20260620-131711-9900",
+      "orderId": "ord-52fc472bf45a",
+      "orderNo": "ORD-20260619-001",
+      "customerName": "星河便利店",
+      "receivableFee": 12288,
+      "receivedFee": 8000,
+      "unreceivedFee": 4288,
+      "status": "partial_paid",
+      "createdAt": "2026-06-20T13:17:11.6364599+08:00",
+      "remark": "????",
+      "payments": [
+        {
+          "id": "pay-f51c4d163d65",
+          "settlementId": "set-060e77f323f3",
+          "orderId": "ord-52fc472bf45a",
+          "amount": 8000,
+          "paymentMethod": "bank",
+          "paymentDate": "2026-06-20T00:00:00+08:00",
+          "paymentIndex": 1,
+          "createdAt": "2026-06-20T13:17:11.6387756+08:00"
+        }
+      ],
+      "paymentCount": 1
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "log-e3e7b80aef4c",
+      "orderId": "ord-52fc472bf45a",
+      "action": "seed",
+      "message": "初始化演示订单",
+      "createdAt": "2026-06-20T10:06:09.7738308+08:00"
+    },
+    {
+      "id": "log-428a309789a8",
+      "orderId": "ord-6ab201c1a11b",
+      "action": "seed",
+      "message": "初始化演示订单",
+      "createdAt": "2026-06-20T11:36:09.7738308+08:00"
+    },
+    {
+      "id": "log-dc58bbdcbe85",
+      "orderId": "ord-6ab201c1a11b",
+      "action": "settle",
+      "message": "生成结算单 SET-20260620-130707-5000",
+      "createdAt": "2026-06-20T13:07:07.912975+08:00"
+    },
+    {
+      "id": "log-cfc54433c0a7",
+      "orderId": "ord-6ab201c1a11b",
+      "action": "pay",
+      "message": "第1次到款：wechat，金额 15000 分，累计已收 15000 分，剩余 13065 分",
+      "createdAt": "2026-06-20T13:08:45.8091517+08:00"
+    },
+    {
+      "id": "log-3abf9d1cd03f",
+      "orderId": "ord-6ab201c1a11b",
+      "action": "pay",
+      "message": "第2次到款：alipay，金额 13065 分，已全额到账",
+      "createdAt": "2026-06-20T13:14:50.9036399+08:00"
+    },
+    {
+      "id": "log-e26c4dd9fe46",
+      "orderId": "ord-52fc472bf45a",
+      "action": "settle",
+      "message": "生成结算单 SET-20260620-131711-9900",
+      "createdAt": "2026-06-20T13:17:11.6364599+08:00"
+    },
+    {
+      "id": "log-487243bb1021",
+      "orderId": "ord-52fc472bf45a",
+      "action": "pay",
+      "message": "第1次到款：bank，金额 8000 分，累计已收 8000 分，剩余 4288 分",
+      "createdAt": "2026-06-20T13:17:11.6387756+08:00"
+    }
+  ],
+  "paymentRecords": [
+    {
+      "id": "pay-47407c731535",
+      "settlementId": "set-b661bdedb507",
+      "orderId": "ord-6ab201c1a11b",
+      "amount": 15000,
+      "paymentMethod": "wechat",
+      "paymentDate": "2026-06-20T00:00:00+08:00",
+      "paymentIndex": 1,
+      "createdAt": "2026-06-20T13:08:45.8091517+08:00"
+    },
+    {
+      "id": "pay-da953e8f5bba",
+      "settlementId": "set-b661bdedb507",
+      "orderId": "ord-6ab201c1a11b",
+      "amount": 13065,
+      "paymentMethod": "alipay",
+      "paymentDate": "2026-06-21T00:00:00+08:00",
+      "paymentIndex": 2,
+      "createdAt": "2026-06-20T13:14:50.9036399+08:00"
+    },
+    {
+      "id": "pay-f51c4d163d65",
+      "settlementId": "set-060e77f323f3",
+      "orderId": "ord-52fc472bf45a",
+      "amount": 8000,
+      "paymentMethod": "bank",
+      "paymentDate": "2026-06-20T00:00:00+08:00",
+      "paymentIndex": 1,
+      "createdAt": "2026-06-20T13:17:11.6387756+08:00"
+    }
+  ]
+}

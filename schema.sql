@@ -18,11 +18,14 @@ CREATE TABLE logistics_orders (
   remark VARCHAR(500),
   settlement_remark VARCHAR(500),
   payment_method VARCHAR(40),
+  received_fee INT NOT NULL DEFAULT 0,
+  unreceived_fee INT NOT NULL DEFAULT 0,
+  payment_count INT NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL,
   settled_at TIMESTAMP NULL,
   paid_at TIMESTAMP NULL,
   cancelled_at TIMESTAMP NULL,
-  CONSTRAINT chk_logistics_orders_status CHECK (status IN ('draft', 'settled', 'paid', 'cancelled'))
+  CONSTRAINT chk_logistics_orders_status CHECK (status IN ('draft', 'settled', 'partial_paid', 'paid', 'cancelled'))
 );
 
 CREATE INDEX idx_logistics_orders_status ON logistics_orders(status);
@@ -36,17 +39,37 @@ CREATE TABLE settlements (
   order_no VARCHAR(32) NOT NULL,
   customer_name VARCHAR(100) NOT NULL,
   receivable_fee INT NOT NULL,
+  received_fee INT NOT NULL DEFAULT 0,
+  unreceived_fee INT NOT NULL DEFAULT 0,
   status VARCHAR(20) NOT NULL,
   payment_method VARCHAR(40),
+  payment_count INT NOT NULL DEFAULT 0,
   remark VARCHAR(500),
   created_at TIMESTAMP NOT NULL,
   paid_at TIMESTAMP NULL,
   CONSTRAINT fk_settlements_order FOREIGN KEY (order_id) REFERENCES logistics_orders(id),
-  CONSTRAINT chk_settlements_status CHECK (status IN ('unpaid', 'paid'))
+  CONSTRAINT chk_settlements_status CHECK (status IN ('unpaid', 'partial_paid', 'paid', 'cancelled'))
 );
 
 CREATE INDEX idx_settlements_order_id ON settlements(order_id);
 CREATE INDEX idx_settlements_status ON settlements(status);
+
+CREATE TABLE payment_records (
+  id VARCHAR(32) PRIMARY KEY,
+  settlement_id VARCHAR(32) NOT NULL,
+  order_id VARCHAR(32) NOT NULL,
+  amount INT NOT NULL,
+  payment_method VARCHAR(40) NOT NULL,
+  payment_date DATE NOT NULL,
+  payment_index INT NOT NULL,
+  created_at TIMESTAMP NOT NULL,
+  CONSTRAINT fk_payment_records_settlement FOREIGN KEY (settlement_id) REFERENCES settlements(id),
+  CONSTRAINT fk_payment_records_order FOREIGN KEY (order_id) REFERENCES logistics_orders(id)
+);
+
+CREATE INDEX idx_payment_records_settlement_id ON payment_records(settlement_id);
+CREATE INDEX idx_payment_records_order_id ON payment_records(order_id);
+CREATE INDEX idx_payment_records_payment_date ON payment_records(payment_date);
 
 CREATE TABLE audit_logs (
   id VARCHAR(32) PRIMARY KEY,

@@ -21,50 +21,69 @@ import (
 type OrderStatus string
 
 const (
-	StatusDraft     OrderStatus = "draft"
-	StatusSettled   OrderStatus = "settled"
-	StatusPaid      OrderStatus = "paid"
-	StatusCancelled OrderStatus = "cancelled"
+	StatusDraft       OrderStatus = "draft"
+	StatusSettled     OrderStatus = "settled"
+	StatusPartialPaid OrderStatus = "partial_paid"
+	StatusPaid        OrderStatus = "paid"
+	StatusCancelled   OrderStatus = "cancelled"
 )
 
 type Order struct {
-	ID             string      `json:"id"`
-	OrderNo        string      `json:"orderNo"`
-	CustomerName   string      `json:"customerName"`
-	Origin         string      `json:"origin"`
-	Destination    string      `json:"destination"`
-	VehicleType    string      `json:"vehicleType"`
-	DistanceKM     float64     `json:"distanceKm"`
-	WeightKG       float64     `json:"weightKg"`
-	Urgent         bool        `json:"urgent"`
-	Remark         string      `json:"remark"`
-	BaseFee        int         `json:"baseFee"`
-	DistanceFee    int         `json:"distanceFee"`
-	WeightFee      int         `json:"weightFee"`
-	UrgentFee      int         `json:"urgentFee"`
-	TotalFee       int         `json:"totalFee"`
-	Status         OrderStatus `json:"status"`
-	SettlementID   string      `json:"settlementId,omitempty"`
-	CreatedAt      time.Time   `json:"createdAt"`
-	SettledAt       *time.Time  `json:"settledAt,omitempty"`
-	PaidAt          *time.Time  `json:"paidAt,omitempty"`
-	CancelledAt     *time.Time  `json:"cancelledAt,omitempty"`
-	PaymentMethod   string      `json:"paymentMethod,omitempty"`
+	ID               string      `json:"id"`
+	OrderNo          string      `json:"orderNo"`
+	CustomerName     string      `json:"customerName"`
+	Origin           string      `json:"origin"`
+	Destination      string      `json:"destination"`
+	VehicleType      string      `json:"vehicleType"`
+	DistanceKM       float64     `json:"distanceKm"`
+	WeightKG         float64     `json:"weightKg"`
+	Urgent           bool        `json:"urgent"`
+	Remark           string      `json:"remark"`
+	BaseFee          int         `json:"baseFee"`
+	DistanceFee      int         `json:"distanceFee"`
+	WeightFee        int         `json:"weightFee"`
+	UrgentFee        int         `json:"urgentFee"`
+	TotalFee         int         `json:"totalFee"`
+	Status           OrderStatus `json:"status"`
+	SettlementID     string      `json:"settlementId,omitempty"`
+	CreatedAt        time.Time   `json:"createdAt"`
+	SettledAt        *time.Time  `json:"settledAt,omitempty"`
+	PaidAt           *time.Time  `json:"paidAt,omitempty"`
+	CancelledAt      *time.Time  `json:"cancelledAt,omitempty"`
+	PaymentMethod    string      `json:"paymentMethod,omitempty"`
 	SettlementRemark string      `json:"settlementRemark,omitempty"`
+	ReceivedFee      int         `json:"receivedFee"`
+	UnreceivedFee    int         `json:"unreceivedFee"`
+	PaymentCount     int         `json:"paymentCount"`
 }
 
 type Settlement struct {
+	ID            string          `json:"id"`
+	SettlementNo  string          `json:"settlementNo"`
+	OrderID       string          `json:"orderId"`
+	OrderNo       string          `json:"orderNo"`
+	CustomerName  string          `json:"customerName"`
+	ReceivableFee int             `json:"receivableFee"`
+	ReceivedFee   int             `json:"receivedFee"`
+	UnreceivedFee int             `json:"unreceivedFee"`
+	Status        string          `json:"status"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	PaidAt        *time.Time      `json:"paidAt,omitempty"`
+	PaymentMethod string          `json:"paymentMethod,omitempty"`
+	Remark        string          `json:"remark,omitempty"`
+	Payments      []PaymentRecord `json:"payments,omitempty"`
+	PaymentCount  int             `json:"paymentCount"`
+}
+
+type PaymentRecord struct {
 	ID            string    `json:"id"`
-	SettlementNo  string    `json:"settlementNo"`
+	SettlementID  string    `json:"settlementId"`
 	OrderID       string    `json:"orderId"`
-	OrderNo       string    `json:"orderNo"`
-	CustomerName  string    `json:"customerName"`
-	ReceivableFee int       `json:"receivableFee"`
-	Status        string    `json:"status"`
+	Amount        int       `json:"amount"`
+	PaymentMethod string    `json:"paymentMethod"`
+	PaymentDate   time.Time `json:"paymentDate"`
+	PaymentIndex  int       `json:"paymentIndex"`
 	CreatedAt     time.Time `json:"createdAt"`
-	PaidAt        *time.Time `json:"paidAt,omitempty"`
-	PaymentMethod string    `json:"paymentMethod,omitempty"`
-	Remark        string    `json:"remark,omitempty"`
 }
 
 type AuditLog struct {
@@ -76,9 +95,10 @@ type AuditLog struct {
 }
 
 type StoreData struct {
-	Orders      []Order      `json:"orders"`
-	Settlements []Settlement `json:"settlements"`
-	AuditLogs   []AuditLog   `json:"auditLogs"`
+	Orders         []Order         `json:"orders"`
+	Settlements    []Settlement    `json:"settlements"`
+	AuditLogs      []AuditLog      `json:"auditLogs"`
+	PaymentRecords []PaymentRecord `json:"paymentRecords"`
 }
 
 type App struct {
@@ -102,8 +122,10 @@ type settleRequest struct {
 	Remark string `json:"remark"`
 }
 
-type payRequest struct {
+type recordPaymentRequest struct {
+	Amount        int    `json:"amount"`
 	PaymentMethod string `json:"paymentMethod"`
+	PaymentDate   string `json:"paymentDate"`
 }
 
 func main() {
@@ -131,7 +153,7 @@ func main() {
 	frontendDir := filepath.Clean(filepath.Join(filepath.Dir(exePath), "..", "frontend"))
 	mux.Handle("/", http.FileServer(http.Dir(frontendDir)))
 
-	addr := "127.0.0.1:8327"
+	addr := "127.0.0.1:8328"
 	log.Printf("city billing service listening on http://%s", addr)
 	if err := http.ListenAndServe(addr, withCORS(mux)); err != nil {
 		log.Fatal(err)
@@ -150,8 +172,9 @@ func (a *App) load() error {
 				newSeedOrder("ORD-20260619-001", "星河便利店", "成都高新区仓", "天府三街门店", "van", 18.4, 320, false, now.Add(-3*time.Hour)),
 				newSeedOrder("ORD-20260619-002", "锦城生鲜", "龙泉分拨中心", "春熙路前置仓", "truck", 31.2, 860, true, now.Add(-90*time.Minute)),
 			},
-			Settlements: []Settlement{},
-			AuditLogs:   []AuditLog{},
+			Settlements:    []Settlement{},
+			AuditLogs:      []AuditLog{},
+			PaymentRecords: []PaymentRecord{},
 		}
 		for i := range a.data.Orders {
 			a.data.Orders[i].ID = newID("ord")
@@ -201,8 +224,8 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	var totalOrders, draftOrders, settledOrders, paidOrders, cancelledOrders int
-	var receivable, paid int
+	var totalOrders, draftOrders, settledOrders, partialPaidOrders, paidOrders, cancelledOrders int
+	var receivable, paid, partialReceived int
 	for _, order := range a.data.Orders {
 		totalOrders++
 		switch order.Status {
@@ -212,6 +235,10 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 		case StatusSettled:
 			settledOrders++
 			receivable += order.TotalFee
+		case StatusPartialPaid:
+			partialPaidOrders++
+			receivable += order.UnreceivedFee
+			partialReceived += order.ReceivedFee
 		case StatusPaid:
 			paidOrders++
 			paid += order.TotalFee
@@ -220,13 +247,15 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"totalOrders":     totalOrders,
-		"draftOrders":     draftOrders,
-		"settledOrders":   settledOrders,
-		"paidOrders":      paidOrders,
-		"cancelledOrders": cancelledOrders,
-		"receivableFee":   receivable,
-		"paidFee":         paid,
+		"totalOrders":        totalOrders,
+		"draftOrders":        draftOrders,
+		"settledOrders":      settledOrders,
+		"partialPaidOrders":  partialPaidOrders,
+		"paidOrders":         paidOrders,
+		"cancelledOrders":    cancelledOrders,
+		"receivableFee":      receivable,
+		"paidFee":            paid,
+		"partialReceivedFee": partialReceived,
 	})
 }
 
@@ -283,10 +312,13 @@ func (a *App) handleOrderAction(w http.ResponseWriter, r *http.Request) {
 		var req settleRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		a.settleOrder(w, id, req.Remark)
-	case "pay":
-		var req payRequest
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		a.payOrder(w, id, req.PaymentMethod)
+	case "record-payment":
+		var req recordPaymentRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "请求体不是有效 JSON")
+			return
+		}
+		a.recordPayment(w, id, req)
 	case "cancel":
 		a.cancelOrder(w, id)
 	default:
@@ -316,14 +348,20 @@ func (a *App) settleOrder(w http.ResponseWriter, orderID, remark string) {
 		OrderNo:       order.OrderNo,
 		CustomerName:  order.CustomerName,
 		ReceivableFee: order.TotalFee,
+		ReceivedFee:   0,
+		UnreceivedFee: order.TotalFee,
 		Status:        "unpaid",
 		CreatedAt:     now,
 		Remark:        strings.TrimSpace(remark),
+		PaymentCount:  0,
 	}
 	order.Status = StatusSettled
 	order.SettlementID = settlement.ID
 	order.SettledAt = &now
 	order.SettlementRemark = settlement.Remark
+	order.ReceivedFee = 0
+	order.UnreceivedFee = order.TotalFee
+	order.PaymentCount = 0
 	a.data.Settlements = append(a.data.Settlements, settlement)
 	a.appendAuditLocked(order.ID, "settle", "生成结算单 "+settlement.SettlementNo)
 
@@ -334,7 +372,7 @@ func (a *App) settleOrder(w http.ResponseWriter, orderID, remark string) {
 	writeJSON(w, http.StatusOK, map[string]any{"order": order, "settlement": settlement})
 }
 
-func (a *App) payOrder(w http.ResponseWriter, orderID, paymentMethod string) {
+func (a *App) recordPayment(w http.ResponseWriter, orderID string, req recordPaymentRequest) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -344,36 +382,123 @@ func (a *App) payOrder(w http.ResponseWriter, orderID, paymentMethod string) {
 		return
 	}
 	order := &a.data.Orders[idx]
-	if order.Status != StatusSettled {
-		writeError(w, http.StatusConflict, "只有已出结算单的订单可以确认收款")
+	if order.Status != StatusSettled && order.Status != StatusPartialPaid {
+		writeError(w, http.StatusConflict, "只有待收款或部分到款的订单可以登记收款")
 		return
 	}
-	paymentMethod = strings.TrimSpace(paymentMethod)
+	if req.Amount <= 0 {
+		writeError(w, http.StatusBadRequest, "到款金额必须大于 0")
+		return
+	}
+	paymentMethod := strings.TrimSpace(req.PaymentMethod)
 	if paymentMethod == "" {
 		writeError(w, http.StatusBadRequest, "请选择收款方式")
 		return
 	}
 
-	now := time.Now()
-	order.Status = StatusPaid
-	order.PaidAt = &now
-	order.PaymentMethod = paymentMethod
+	var paymentDate time.Time
+	var err error
+	if req.PaymentDate != "" {
+		paymentDate, err = time.ParseInLocation("2006-01-02", req.PaymentDate, time.Local)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "到账日期格式错误，请使用 YYYY-MM-DD")
+			return
+		}
+	} else {
+		paymentDate = time.Now()
+	}
 
+	var settlement *Settlement
 	for i := range a.data.Settlements {
 		if a.data.Settlements[i].ID == order.SettlementID {
-			a.data.Settlements[i].Status = "paid"
-			a.data.Settlements[i].PaidAt = &now
-			a.data.Settlements[i].PaymentMethod = paymentMethod
+			settlement = &a.data.Settlements[i]
 			break
 		}
 	}
-	a.appendAuditLocked(order.ID, "pay", "确认收款："+paymentMethod)
-
-	if err := a.saveLocked(); err != nil {
-		writeError(w, http.StatusInternalServerError, "保存收款状态失败")
+	if settlement == nil {
+		writeError(w, http.StatusNotFound, "结算单不存在")
 		return
 	}
-	writeJSON(w, http.StatusOK, order)
+
+	existingPayments := a.findPaymentsBySettlement(settlement.ID)
+	sort.Slice(existingPayments, func(i, j int) bool {
+		return existingPayments[i].CreatedAt.Before(existingPayments[j].CreatedAt)
+	})
+	paymentIndex := len(existingPayments) + 1
+
+	newReceived := settlement.ReceivedFee + req.Amount
+	unreceived := settlement.ReceivableFee - newReceived
+
+	if newReceived > settlement.ReceivableFee {
+		overAmount := newReceived - settlement.ReceivableFee
+		writeError(w, http.StatusBadRequest,
+			fmt.Sprintf("超收异常：应收 %d 分，已收 %d 分，本次登记 %d 分，将超收 %d 分",
+				settlement.ReceivableFee, settlement.ReceivedFee, req.Amount, overAmount))
+		return
+	}
+
+	now := time.Now()
+	paymentRecord := PaymentRecord{
+		ID:            newID("pay"),
+		SettlementID:  settlement.ID,
+		OrderID:       order.ID,
+		Amount:        req.Amount,
+		PaymentMethod: paymentMethod,
+		PaymentDate:   paymentDate,
+		PaymentIndex:  paymentIndex,
+		CreatedAt:     now,
+	}
+	a.data.PaymentRecords = append(a.data.PaymentRecords, paymentRecord)
+
+	settlement.ReceivedFee = newReceived
+	settlement.UnreceivedFee = unreceived
+	settlement.PaymentCount = paymentIndex
+
+	order.ReceivedFee = newReceived
+	order.UnreceivedFee = unreceived
+	order.PaymentCount = paymentIndex
+	order.PaymentMethod = paymentMethod
+
+	if newReceived == settlement.ReceivableFee {
+		settlement.Status = "paid"
+		settlement.PaidAt = &now
+		order.Status = StatusPaid
+		order.PaidAt = &now
+		a.appendAuditLocked(order.ID, "pay",
+			fmt.Sprintf("第%d次到款：%s，金额 %d 分，已全额到账", paymentIndex, paymentMethod, req.Amount))
+	} else {
+		settlement.Status = "partial_paid"
+		order.Status = StatusPartialPaid
+		a.appendAuditLocked(order.ID, "pay",
+			fmt.Sprintf("第%d次到款：%s，金额 %d 分，累计已收 %d 分，剩余 %d 分",
+				paymentIndex, paymentMethod, req.Amount, newReceived, unreceived))
+	}
+
+	settlement.Payments = a.findPaymentsBySettlement(settlement.ID)
+	sort.Slice(settlement.Payments, func(i, j int) bool {
+		return settlement.Payments[i].PaymentIndex < settlement.Payments[j].PaymentIndex
+	})
+
+	if err := a.saveLocked(); err != nil {
+		writeError(w, http.StatusInternalServerError, "保存收款记录失败")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"order":      order,
+		"settlement": settlement,
+		"payment":    paymentRecord,
+	})
+}
+
+func (a *App) findPaymentsBySettlement(settlementID string) []PaymentRecord {
+	var result []PaymentRecord
+	for _, p := range a.data.PaymentRecords {
+		if p.SettlementID == settlementID {
+			result = append(result, p)
+		}
+	}
+	return result
 }
 
 func (a *App) cancelOrder(w http.ResponseWriter, orderID string) {
@@ -397,6 +522,16 @@ func (a *App) cancelOrder(w http.ResponseWriter, orderID string) {
 	now := time.Now()
 	order.Status = StatusCancelled
 	order.CancelledAt = &now
+
+	if order.SettlementID != "" {
+		for i := range a.data.Settlements {
+			if a.data.Settlements[i].ID == order.SettlementID {
+				a.data.Settlements[i].Status = "cancelled"
+				break
+			}
+		}
+	}
+
 	a.appendAuditLocked(order.ID, "cancel", "取消订单")
 
 	if err := a.saveLocked(); err != nil {
@@ -413,6 +548,16 @@ func (a *App) handleSettlements(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	settlements := append([]Settlement(nil), a.data.Settlements...)
+	for i := range settlements {
+		payments := a.findPaymentsBySettlement(settlements[i].ID)
+		sort.Slice(payments, func(p, q int) bool {
+			return payments[p].PaymentIndex < payments[q].PaymentIndex
+		})
+		settlements[i].Payments = payments
+		if settlements[i].Status == "unpaid" && settlements[i].ReceivedFee == 0 {
+			settlements[i].UnreceivedFee = settlements[i].ReceivableFee
+		}
+	}
 	a.mu.Unlock()
 	sort.Slice(settlements, func(i, j int) bool {
 		return settlements[i].CreatedAt.After(settlements[j].CreatedAt)

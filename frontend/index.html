@@ -124,6 +124,45 @@
       </main>
     </div>
 
+    <div id="paymentModal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-head">
+          <h3>登记到款</h3>
+          <button class="close" onclick="closePaymentModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="paymentOrderInfo" class="payment-info"></div>
+          <form id="paymentForm">
+            <label>
+              到款金额（元）
+              <input type="number" id="paymentAmount" step="0.01" min="0.01" required placeholder="请输入本次到款金额" />
+            </label>
+            <label>
+              收款方式
+              <select id="paymentMethod" required>
+                <option value="">请选择收款方式</option>
+                <option value="bank">银行转账</option>
+                <option value="alipay">支付宝</option>
+                <option value="wechat">微信支付</option>
+                <option value="cash">现金</option>
+                <option value="check">支票</option>
+                <option value="other">其他</option>
+              </select>
+            </label>
+            <label>
+              到账日期
+              <input type="date" id="paymentDate" required />
+            </label>
+            <p id="paymentMsg" class="message"></p>
+          </form>
+        </div>
+        <div class="modal-foot">
+          <button class="ghost" onclick="closePaymentModal()">取消</button>
+          <button onclick="submitPayment()">确认登记</button>
+        </div>
+      </div>
+    </div>
+
     <script src="./app.js"></script>
   </body>
 </html>

@@ -8,9 +8,21 @@ const api = {
 const stateText = {
   draft: "待结算",
   settled: "待收款",
+  partial_paid: "部分到款",
   paid: "已收款",
   cancelled: "已取消",
 };
+
+const paymentMethodText = {
+  bank: "银行转账",
+  alipay: "支付宝",
+  wechat: "微信支付",
+  cash: "现金",
+  check: "支票",
+  other: "其他",
+};
+
+let currentPaymentOrder = null;
 
 const vehicleText = {
   bike: "电动车",
@@ -23,6 +35,16 @@ const money = (cent) => `¥${(cent / 100).toFixed(2)}`;
 function fmtTime(value) {
   if (!value) return "-";
   return new Date(value).toLocaleString("zh-CN", { hour12: false });
+}
+
+function fmtDate(value) {
+  if (!value) return "-";
+  return new Date(value).toLocaleDateString("zh-CN");
+}
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 async function request(url, options = {}) {
@@ -54,8 +76,8 @@ function renderStats(data) {
   const items = [
     ["订单总数", data.totalOrders],
     ["待结应收", money(data.receivableFee)],
-    ["已收金额", money(data.paidFee)],
-    ["待收订单", data.settledOrders],
+    ["已收金额", money(data.paidFee + (data.partialReceivedFee || 0))],
+    ["待收订单", (data.settledOrders || 0) + (data.partialPaidOrders || 0)],
   ];
   document.querySelector("#stats").innerHTML = items
     .map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`)
@@ -67,8 +89,16 @@ function renderOrders(orders) {
   document.querySelector("#orderRows").innerHTML = orders
     .map((order) => {
       const canSettle = order.status === "draft";
-      const canPay = order.status === "settled";
-      const canCancel = order.status === "draft" || order.status === "settled";
+      const canPay = order.status === "settled" || order.status === "partial_paid";
+      const canCancel = order.status === "draft" || order.status === "settled" || order.status === "partial_paid";
+      const payButtonText = order.status === "partial_paid" ? "补录到款" : "确认收款";
+      let feeExtra = `<div class="route">基础 ${money(order.baseFee)} / 里程 ${money(order.distanceFee)} / 重量 ${money(order.weightFee)}</div>`;
+      if (order.status === "partial_paid") {
+        feeExtra = `
+          <div class="route">已收 ${money(order.receivedFee)} / 未收 ${money(order.unreceivedFee)}</div>
+          <div class="route">共 ${order.paymentCount} 笔到款</div>
+        `;
+      }
       return `
         <tr>
           <td>
@@ -85,13 +115,13 @@ function renderOrders(orders) {
           </td>
           <td>
             <div class="fee">${money(order.totalFee)}</div>
-            <div class="route">基础 ${money(order.baseFee)} / 里程 ${money(order.distanceFee)} / 重量 ${money(order.weightFee)}</div>
+            ${feeExtra}
           </td>
           <td><span class="tag ${order.status}">${stateText[order.status]}</span></td>
           <td>
             <div class="actions">
               ${canSettle ? `<button onclick="settleOrder('${order.id}')">生成结算单</button>` : ""}
-              ${canPay ? `<button class="secondary" onclick="payOrder('${order.id}')">确认收款</button>` : ""}
+              ${canPay ? `<button class="secondary" onclick="openPaymentModal('${order.id}')">${payButtonText}</button>` : ""}
               ${canCancel ? `<button class="warn" onclick="cancelOrder('${order.id}')">取消</button>` : ""}
             </div>
           </td>
@@ -106,18 +136,60 @@ function renderSettlements(items) {
     items.length === 0
       ? `<p class="message">暂无结算单</p>`
       : items
-          .map(
-            (item) => `
+          .map((item) => {
+            let statusText = "待收款";
+            if (item.status === "paid") statusText = "已收款";
+            else if (item.status === "partial_paid") statusText = "部分到款";
+            else if (item.status === "cancelled") statusText = "已取消";
+
+            const receivedFee = item.receivedFee || 0;
+            const unreceivedFee = item.unreceivedFee != null ? item.unreceivedFee : item.receivableFee - receivedFee;
+
+            let paymentsHtml = "";
+            if (item.payments && item.payments.length > 0) {
+              paymentsHtml = `
+                <div class="payment-records">
+                  <h4>到款记录</h4>
+                  ${item.payments
+                    .map(
+                      (p) => `
+                    <div class="payment-record">
+                      <div>
+                        <span class="badge">第${p.paymentIndex}次</span>
+                        <span class="amount">${money(p.amount)}</span>
+                        <div class="meta">${paymentMethodText[p.paymentMethod] || p.paymentMethod} · ${fmtDate(p.paymentDate)}</div>
+                      </div>
+                      <div class="meta">${fmtTime(p.createdAt)}</div>
+                    </div>
+                  `,
+                    )
+                    .join("")}
+                </div>
+              `;
+            }
+
+            return `
             <div class="item">
               <div class="item-head">
                 <span>${item.settlementNo}</span>
                 <span>${money(item.receivableFee)}</span>
               </div>
               <p>${escapeHtml(item.customerName)} / ${item.orderNo}</p>
-              <p>${item.status === "paid" ? "已收款" : "待收款"}，${fmtTime(item.createdAt)}</p>
+              <p>${statusText}，${fmtTime(item.createdAt)}</p>
+              ${item.status !== "cancelled" ? `
+              <div class="summary-row">
+                <span class="label">已收合计</span>
+                <span class="value">${money(receivedFee)}</span>
+              </div>
+              <div class="summary-row unpaid">
+                <span class="label">未收差额</span>
+                <span class="value">${money(unreceivedFee)}</span>
+              </div>
+              ` : ""}
+              ${paymentsHtml}
             </div>
-          `,
-          )
+          `;
+          })
           .join("");
 }
 
@@ -150,15 +222,113 @@ async function settleOrder(id) {
   );
 }
 
-async function payOrder(id) {
-  const paymentMethod = window.prompt("请输入收款方式", "bank");
-  if (!paymentMethod) return;
-  await runAction(() =>
-    request(`/api/orders/${id}/pay`, {
+async function openPaymentModal(orderId) {
+  const orders = await request(api.orders);
+  const order = orders.find((o) => o.id === orderId);
+  if (!order) {
+    alert("订单不存在");
+    return;
+  }
+  currentPaymentOrder = order;
+
+  const settlements = await request(api.settlements);
+  const settlement = settlements.find((s) => s.id === order.settlementId);
+
+  const receivedFee = order.receivedFee || 0;
+  const unreceivedFee = order.unreceivedFee != null ? order.unreceivedFee : order.totalFee - receivedFee;
+
+  let recordsHtml = "";
+  if (settlement && settlement.payments && settlement.payments.length > 0) {
+    recordsHtml = `
+      <div class="payment-records">
+        <h4>历史到款</h4>
+        ${settlement.payments
+          .map(
+            (p) => `
+          <div class="payment-record">
+            <div>
+              <span class="badge">第${p.paymentIndex}次</span>
+              <span class="amount">${money(p.amount)}</span>
+              <div class="meta">${paymentMethodText[p.paymentMethod] || p.paymentMethod} · ${fmtDate(p.paymentDate)}</div>
+            </div>
+          </div>
+        `,
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  document.querySelector("#paymentOrderInfo").innerHTML = `
+    <div class="row"><span class="label">订单号</span><span class="value">${order.orderNo}</span></div>
+    <div class="row"><span class="label">客户</span><span class="value">${escapeHtml(order.customerName)}</span></div>
+    <div class="row"><span class="label">应收金额</span><span class="value">${money(order.totalFee)}</span></div>
+    <div class="row"><span class="label">已收金额</span><span class="value">${money(receivedFee)}</span></div>
+    <div class="row unpaid"><span class="label">未收差额</span><span class="value">${money(unreceivedFee)}</span></div>
+    ${recordsHtml}
+  `;
+
+  document.querySelector("#paymentAmount").value = "";
+  document.querySelector("#paymentAmount").placeholder = `最多可录入 ${(unreceivedFee / 100).toFixed(2)} 元`;
+  document.querySelector("#paymentMethod").value = "";
+  document.querySelector("#paymentDate").value = todayStr();
+  document.querySelector("#paymentMsg").textContent = "";
+
+  document.querySelector("#paymentModal").classList.remove("hidden");
+}
+
+function closePaymentModal() {
+  currentPaymentOrder = null;
+  document.querySelector("#paymentModal").classList.add("hidden");
+}
+
+async function submitPayment() {
+  if (!currentPaymentOrder) return;
+
+  const amountInput = document.querySelector("#paymentAmount");
+  const methodSelect = document.querySelector("#paymentMethod");
+  const dateInput = document.querySelector("#paymentDate");
+  const msgEl = document.querySelector("#paymentMsg");
+
+  const amountYuan = parseFloat(amountInput.value);
+  if (!amountYuan || amountYuan <= 0) {
+    msgEl.textContent = "请输入有效的到款金额";
+    return;
+  }
+  const amountCent = Math.round(amountYuan * 100);
+
+  const paymentMethod = methodSelect.value;
+  if (!paymentMethod) {
+    msgEl.textContent = "请选择收款方式";
+    return;
+  }
+
+  const paymentDate = dateInput.value;
+  if (!paymentDate) {
+    msgEl.textContent = "请选择到账日期";
+    return;
+  }
+
+  const unreceived = currentPaymentOrder.unreceivedFee != null ? currentPaymentOrder.unreceivedFee : currentPaymentOrder.totalFee - (currentPaymentOrder.receivedFee || 0);
+  if (amountCent > unreceived) {
+    msgEl.textContent = `到款金额不能超过未收差额 ${money(unreceived)}`;
+    return;
+  }
+
+  try {
+    await request(`/api/orders/${currentPaymentOrder.id}/record-payment`, {
       method: "POST",
-      body: JSON.stringify({ paymentMethod }),
-    }),
-  );
+      body: JSON.stringify({
+        amount: amountCent,
+        paymentMethod,
+        paymentDate,
+      }),
+    });
+    closePaymentModal();
+    await loadAll();
+  } catch (err) {
+    msgEl.textContent = err.message;
+  }
 }
 
 async function cancelOrder(id) {
